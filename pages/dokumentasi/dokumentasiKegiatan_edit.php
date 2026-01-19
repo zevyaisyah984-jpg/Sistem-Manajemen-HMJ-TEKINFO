@@ -25,6 +25,20 @@ if (!$dokumentasi) {
     exit;
 }
 
+// Fetch all activities for the dropdown
+$kegiatan_list = [];
+$res_kegiatan = $conn->query("SELECT id, nama_kegiatan, tanggal FROM kegiatan WHERE deleted_at IS NULL ORDER BY tanggal DESC");
+while ($row = $res_kegiatan->fetch_assoc()) {
+    $kegiatan_list[] = $row;
+}
+
+// Fetch all rundowns grouped by kegiatan_id
+$rundown_map = [];
+$res_rundown = $conn->query("SELECT id, kegiatan_id, agenda, waktu_mulai FROM rundown_kegiatan ORDER BY waktu_mulai ASC");
+while ($row = $res_rundown->fetch_assoc()) {
+    $rundown_map[$row['kegiatan_id']][] = $row;
+}
+
 // Initialize variables
 $errors = [];
 
@@ -32,9 +46,12 @@ $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Get form data
     $formData = [
+        'kegiatan_id' => $_POST['kegiatan_id'] ?? $dokumentasi['kegiatan_id'],
+        'rundown_id' => !empty($_POST['rundown_id']) ? $_POST['rundown_id'] : null,
         'judul' => trim($_POST['judul'] ?? ''),
         'deskripsi' => trim($_POST['deskripsi'] ?? ''),
-        'tanggal' => $_POST['tanggal'] ?? ''
+        'tanggal' => $_POST['tanggal'] ?? '',
+        'drive_link' => trim($_POST['drive_link'] ?? '')
     ];
     
     // Validate data
@@ -60,8 +77,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         // Update database if no errors
         if (empty($errors)) {
-            $stmt = $conn->prepare("UPDATE dokumentasi SET judul = ?, deskripsi = ?, tanggal = ?, foto = ? WHERE id = ?");
-            $stmt->bind_param('ssssi', $formData['judul'], $formData['deskripsi'], $formData['tanggal'], $fotoFilename, $id);
+            $stmt = $conn->prepare("UPDATE dokumentasi SET kegiatan_id = ?, rundown_id = ?, judul = ?, deskripsi = ?, tanggal = ?, foto = ?, drive_link = ? WHERE id = ?");
+            $stmt->bind_param('iisssssi', $formData['kegiatan_id'], $formData['rundown_id'], $formData['judul'], $formData['deskripsi'], $formData['tanggal'], $fotoFilename, $formData['drive_link'], $id);
             
             if ($stmt->execute()) {
                 $stmt->close();
@@ -82,6 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $dokumentasi['judul'] = $formData['judul'];
         $dokumentasi['deskripsi'] = $formData['deskripsi'];
         $dokumentasi['tanggal'] = $formData['tanggal'];
+        $dokumentasi['drive_link'] = $formData['drive_link'];
     }
 }
 ?>
@@ -144,6 +162,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <!-- Form -->
             <form method="POST" enctype="multipart/form-data" class="space-y-6">
+                <!-- Hubungkan dengan Kegiatan (FR-11) -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-bold text-gray-400 mb-2 ml-1 uppercase tracking-wider text-xs">
+                            Hubungkan ke Kegiatan <span class="text-red-500">*</span>
+                        </label>
+                        <select name="kegiatan_id" id="kegiatan_id" required onchange="updateRundownOptions()"
+                                class="w-full bg-gray-900/50 border border-gray-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500 transition-all">
+                            <option value="">-- Pilih Kegiatan --</option>
+                            <?php foreach ($kegiatan_list as $k): ?>
+                                <option value="<?= $k['id'] ?>" <?= ($dokumentasi['kegiatan_id'] == $k['id']) ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($k['nama_kegiatan']) ?> (<?= date('d/m/Y', strtotime($k['tanggal'])) ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold text-gray-400 mb-2 ml-1 uppercase tracking-wider text-xs">
+                            Hubungkan ke Rundown (FR-11)
+                        </label>
+                        <select name="rundown_id" id="rundown_id"
+                                class="w-full bg-gray-900/50 border border-gray-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500 transition-all">
+                            <option value="">-- Pilih Rundown Item (Opsional) --</option>
+                        </select>
+                        <p class="text-[10px] text-gray-500 mt-1">Gunakan untuk mengelompokkan per sesi acara (FR-11).</p>
+                    </div>
+                </div>
                 <!-- Judul -->
                 <div>
                     <label class="block text-sm font-bold text-gray-400 mb-2 ml-1 uppercase tracking-wider text-xs">
@@ -169,6 +215,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         rows="5" 
                         placeholder="Jelaskan detail kegiatan di sini..."
                         class="w-full bg-gray-900/50 border <?= isset($errors['deskripsi']) ? 'border-red-500' : 'border-gray-700' ?> rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500 transition-all resize-none"><?= htmlspecialchars($dokumentasi['deskripsi']) ?></textarea>
+                    <p class="text-[10px] text-gray-500 mt-1 italic">Jelaskan suasana atau momen penting dalam dokumentasi ini.</p>
+                </div>
+
+                <!-- Google Drive Link (FR-12) -->
+                <div>
+                    <label class="block text-sm font-bold text-gray-400 mb-2 ml-1 uppercase tracking-wider text-xs">
+                        Tautan Google Drive (FR-12)
+                    </label>
+                    <input 
+                        type="url" 
+                        name="drive_link" 
+                        id="drive_link"
+                        value="<?= htmlspecialchars($dokumentasi['drive_link'] ?? '') ?>"
+                        placeholder="https://drive.google.com/..."
+                        class="w-full bg-gray-900/50 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500 transition-all">
+                    <p class="text-[10px] text-gray-500 mt-1 italic">Gunakan untuk menyimpan file ukuran besar atau galeri eksternal.</p>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -241,8 +303,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
 </div>
 
-<script>
-    // File input preview
+    // Rundown dependent dropdown logic
+    const rundownMap = <?= json_encode($rundown_map) ?>;
+    const initialRundownId = <?= json_encode($dokumentasi['rundown_id']) ?>;
+    
+    function updateRundownOptions() {
+        const kegiatanId = document.getElementById('kegiatan_id').value;
+        const rundownSelect = document.getElementById('rundown_id');
+        
+        // Reset rundown options
+        rundownSelect.innerHTML = '<option value="">-- Pilih Rundown Item (Opsional) --</option>';
+        
+        if (kegiatanId && rundownMap[kegiatanId]) {
+            rundownMap[kegiatanId].forEach(item => {
+                const option = document.createElement('option');
+                option.value = item.id;
+                option.textContent = `${item.waktu_mulai.substring(0,5)} - ${item.agenda}`;
+                if (item.id == initialRundownId) {
+                    option.selected = true;
+                }
+                rundownSelect.appendChild(option);
+            });
+        }
+    }
+
+    // Initialize
+    updateRundownOptions();
+
+    // File input preview (keep existing)
     document.getElementById('foto').addEventListener('change', function(e) {
         const fileLabel = document.getElementById('file-label');
         const label = this.nextElementSibling;

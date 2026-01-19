@@ -29,17 +29,12 @@ if (!$dokumentasi) {
     exit;
 }
 
-// Delete the record
-$stmt = $conn->prepare("DELETE FROM dokumentasi WHERE id = ?");
+// Soft Delete the record
+$stmt = $conn->prepare("UPDATE dokumentasi SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?");
 $stmt->bind_param('i', $id);
 
 if ($stmt->execute()) {
     $stmt->close();
-    
-    // Delete associated photo file if exists
-    if (!empty($dokumentasi['foto'])) {
-        deleteFotoDokumentasi($dokumentasi['foto']);
-    }
     
     // Redirect with success message
     header('Location: dokumentasiKegiatan.php?success=hapus');

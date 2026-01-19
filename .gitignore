@@ -73,6 +73,10 @@ config/db_config.php
 
 # Logs
 *.log
+
+# Archive folders (local reference only)
+_debug/
+_setup/
 error.log
 access.log
 debug.log

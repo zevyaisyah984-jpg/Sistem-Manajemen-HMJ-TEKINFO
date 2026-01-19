@@ -11,13 +11,30 @@ require_once 'dokumentasi_helpers.php';
 $errors = [];
 $success = false;
 
+// Fetch all activities for the dropdown
+$kegiatan_list = [];
+$res_kegiatan = $conn->query("SELECT id, nama_kegiatan, tanggal FROM kegiatan ORDER BY tanggal DESC");
+while ($row = $res_kegiatan->fetch_assoc()) {
+    $kegiatan_list[] = $row;
+}
+
+// Fetch all rundowns grouped by kegiatan_id for JS selection
+$rundown_map = [];
+$res_rundown = $conn->query("SELECT id, kegiatan_id, agenda, waktu_mulai FROM rundown_kegiatan ORDER BY waktu_mulai ASC");
+while ($row = $res_rundown->fetch_assoc()) {
+    $rundown_map[$row['kegiatan_id']][] = $row;
+}
+
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Get form data
     $formData = [
+        'kegiatan_id' => $_POST['kegiatan_id'] ?? null,
+        'rundown_id' => !empty($_POST['rundown_id']) ? $_POST['rundown_id'] : null,
         'judul' => trim($_POST['judul'] ?? ''),
         'deskripsi' => trim($_POST['deskripsi'] ?? ''),
-        'tanggal' => $_POST['tanggal'] ?? ''
+        'tanggal' => $_POST['tanggal'] ?? '',
+        'drive_link' => trim($_POST['drive_link'] ?? '')
     ];
     
     // Validate data
@@ -39,8 +56,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         // Insert to database if no upload errors
         if (empty($errors)) {
-            $stmt = $conn->prepare("INSERT INTO dokumentasi (judul, deskripsi, tanggal, foto) VALUES (?, ?, ?, ?)");
-            $stmt->bind_param('ssss', $formData['judul'], $formData['deskripsi'], $formData['tanggal'], $fotoFilename);
+            $stmt = $conn->prepare("INSERT INTO dokumentasi (kegiatan_id, rundown_id, judul, deskripsi, tanggal, foto, drive_link) VALUES (?, ?, ?, ?, ?, ?, ?)");
+            $stmt->bind_param('iisssss', $formData['kegiatan_id'], $formData['rundown_id'], $formData['judul'], $formData['deskripsi'], $formData['tanggal'], $fotoFilename, $formData['drive_link']);
             
             if ($stmt->execute()) {
                 $stmt->close();
@@ -100,18 +117,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <!-- Form -->
             <form method="POST" enctype="multipart/form-data" class="space-y-6">
+                <!-- Hubungkan dengan Kegiatan (FR-11) -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-bold text-gray-400 mb-2 ml-1 uppercase tracking-wider text-xs">
+                            Hubungkan ke Kegiatan <span class="text-red-500">*</span>
+                        </label>
+                        <select name="kegiatan_id" id="kegiatan_id" required onchange="updateRundownOptions()"
+                                class="w-full bg-gray-900/50 border border-gray-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500 transition-all">
+                            <option value="">-- Pilih Kegiatan --</option>
+                            <?php foreach ($kegiatan_list as $k): ?>
+                                <option value="<?= $k['id'] ?>" <?= (isset($_POST['kegiatan_id']) && $_POST['kegiatan_id'] == $k['id']) ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($k['nama_kegiatan']) ?> (<?= date('d/m/Y', strtotime($k['tanggal'])) ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p class="text-[10px] text-gray-500 mt-1">Pilih kegiatan yang ingin didokumentasikan.</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold text-gray-400 mb-2 ml-1 uppercase tracking-wider text-xs">
+                            Hubungkan ke Rundown (FR-11)
+                        </label>
+                        <select name="rundown_id" id="rundown_id"
+                                class="w-full bg-gray-900/50 border border-gray-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500 transition-all">
+                            <option value="">-- Pilih Rundown Item (Opsional) --</option>
+                        </select>
+                        <p class="text-[10px] text-gray-500 mt-1">Gunakan untuk mengelompokkan per sesi acara (FR-11).</p>
+                    </div>
+                </div>
+
                 <!-- Judul -->
                 <div>
                     <label class="block text-sm font-bold text-gray-400 mb-2 ml-1 uppercase tracking-wider text-xs">
-                        Judul Kegiatan <span class="text-red-500">*</span>
+                        Judul Dokumentasi <span class="text-red-500">*</span>
                     </label>
                     <input 
                         type="text" 
                         name="judul" 
+                        id="judul"
                         value="<?= htmlspecialchars($_POST['judul'] ?? '') ?>"
                         required 
-                        placeholder="Contoh: Rapat Kerja 2024..."
+                        placeholder="Contoh: Dokumentasi Sesi 1..."
                         class="w-full bg-gray-900/50 border <?= isset($errors['judul']) ? 'border-red-500' : 'border-gray-700' ?> rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500 transition-all">
+                    <p class="text-[10px] text-gray-500 mt-1 italic">Judul singkat untuk arsip foto/video.</p>
                 </div>
 
                 <!-- Deskripsi -->
@@ -125,6 +174,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         rows="5" 
                         placeholder="Jelaskan detail kegiatan di sini..."
                         class="w-full bg-gray-900/50 border <?= isset($errors['deskripsi']) ? 'border-red-500' : 'border-gray-700' ?> rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500 transition-all resize-none"><?= htmlspecialchars($_POST['deskripsi'] ?? '') ?></textarea>
+                    <p class="text-[10px] text-gray-500 mt-1 italic">Jelaskan suasana atau momen penting dalam dokumentasi ini.</p>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -182,25 +232,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
 </div>
 
-<script>
-    // File input preview
-    document.getElementById('foto').addEventListener('change', function(e) {
-        const fileLabel = document.getElementById('file-label');
-        const label = this.nextElementSibling;
+    // Rundown dependent dropdown logic
+    const rundownMap = <?= json_encode($rundown_map) ?>;
+    
+    function updateRundownOptions() {
+        const kegiatanId = document.getElementById('kegiatan_id').value;
+        const rundownSelect = document.getElementById('rundown_id');
+        const judulInput = document.getElementById('judul');
         
-        if (e.target.files[0]) {
-            const fileName = e.target.files[0].name;
-            const fileSize = (e.target.files[0].size / 1024 / 1024).toFixed(2); // MB
-            
-            fileLabel.innerHTML = `${fileName.substring(0, 20)}${fileName.length > 20 ? '...' : ''} (${fileSize}MB)`;
-            label.classList.add('text-orange-500', 'border-orange-500');
-            label.classList.remove('border-gray-700', 'text-gray-400');
-        } else {
-            fileLabel.textContent = 'Pilih Foto';
-            label.classList.remove('text-orange-500', 'border-orange-500');
-            label.classList.add('border-gray-700', 'text-gray-400');
+        // Reset rundown options
+        rundownSelect.innerHTML = '<option value="">-- Pilih Rundown Item (Opsional) --</option>';
+        
+        if (kegiatanId && rundownMap[kegiatanId]) {
+            rundownMap[kegiatanId].forEach(item => {
+                const option = document.createElement('option');
+                option.value = item.id;
+                option.textContent = `${item.waktu_mulai.substring(0,5)} - ${item.agenda}`;
+                rundownSelect.appendChild(option);
+            });
         }
-    });
+
+        // Auto-fill judul if empty
+        if (!judulInput.value) {
+            const selectedText = document.getElementById('kegiatan_id').options[document.getElementById('kegiatan_id').selectedIndex].text;
+            judulInput.value = "Dokumentasi " + selectedText.split('(')[0].trim();
+        }
+    }
+
+    // Initialize if editing/postback
+    if (document.getElementById('kegiatan_id').value) {
+        updateRundownOptions();
+    }
 </script>
 
 <?php include '../../layout/footer.php'; ?>

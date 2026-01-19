@@ -1,17 +1,65 @@
 <?php
 /**
- * Authentication Helper Functions
- * Secure session-based authentication system
+ * ============================================================================
+ * AUTHENTICATION HELPER
+ * ============================================================================
+ * 
+ * File ini berisi fungsi-fungsi helper untuk sistem autentikasi.
+ * Menggunakan session-based authentication yang aman.
+ * 
+ * Fungsi yang tersedia:
+ * - isLoggedIn()    : Cek apakah user sudah login
+ * - requireAuth()   : Paksa login, redirect jika belum
+ * - getCurrentUser(): Ambil data user saat ini dari database
+ * - hasRole()       : Cek apakah user punya role tertentu
+ * - requireRole()   : Paksa role tertentu, redirect jika tidak
+ * - loginUser()     : Proses login (set session)
+ * - logoutUser()    : Proses logout (hapus session)
+ * 
+ * Digunakan oleh: Semua file yang butuh autentikasi
  */
 
-// Start session if not already started
+// Memuat konfigurasi database
+require_once __DIR__ . '/db_config.php';
+
+// ============================================================
+// SESSION - Cara menyimpan data user yang sedang login
+// ============================================================
+// 
+// PENJELASAN SESSION:
+// Session adalah cara menyimpan data sementara di server untuk
+// setiap pengunjung. Setiap pengunjung punya ID session unik.
+// 
+// CARA KERJA:
+// 1. User login → data disimpan di $_SESSION
+// 2. User buka halaman lain → data masih ada di $_SESSION
+// 3. User logout atau tutup browser → session dihapus
+//
+// FUNGSI:
+// - session_start()   = memulai session
+// - $_SESSION['key']  = menyimpan data
+// - isset($_SESSION)  = cek apakah data ada
+// - session_destroy() = menghapus semua session (logout)
+// ============================================================
+
+// Memulai session jika belum dimulai
+// PHP_SESSION_NONE artinya session belum aktif
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
 /**
- * Check if user is logged in
- * @return bool
+ * ============================================================
+ * FUNGSI isLoggedIn()
+ * ============================================================
+ * Mengecek apakah user sudah login atau belum.
+ * 
+ * CARA KERJA:
+ * - Cek apakah ada user_id dan username di session
+ * - Jika ada → user sudah login (return true)
+ * - Jika tidak ada → user belum login (return false)
+ * 
+ * @return bool true jika sudah login, false jika belum
  */
 function isLoggedIn() {
     return isset($_SESSION['user_id']) && isset($_SESSION['username']);
@@ -30,7 +78,8 @@ function requireAuth($redirectUrl = '') {
             $_SESSION['redirect_after_login'] = $_SERVER['REQUEST_URI'];
         }
         
-        header('Location: /webpbl/login.php');
+        // Redirect to user login page
+        header('Location: ' . BASE_URL . 'auth/login.php');
         exit;
     }
 }
@@ -44,17 +93,31 @@ function getCurrentUser() {
         return null;
     }
     
+    // Refresh email if missing from session
+    if (!isset($_SESSION['email'])) {
+        global $conn;
+        $uid = $_SESSION['user_id'];
+        $stmt = $conn->prepare("SELECT email FROM users WHERE id = ?");
+        $stmt->bind_param('i', $uid);
+        $stmt->execute();
+        $res = $stmt->get_result()->fetch_assoc();
+        if ($res) {
+            $_SESSION['email'] = $res['email'];
+        }
+    }
+    
     return [
         'id' => $_SESSION['user_id'],
         'username' => $_SESSION['username'],
         'nama_lengkap' => $_SESSION['nama_lengkap'],
+        'email' => $_SESSION['email'] ?? null,
         'role' => $_SESSION['role']
     ];
 }
 
 /**
- * Check if user has specific role
- * @param string $role
+ * Check if user has specific role or higher (hierarchy)
+ * @param string $role - The required role
  * @return bool
  */
 function hasRole($role) {
@@ -62,7 +125,23 @@ function hasRole($role) {
         return false;
     }
     
-    return $_SESSION['role'] === $role;
+    $userRole = $_SESSION['role'];
+    
+    // Define hierarchy: Admin > Ketua > Pengurus > Anggota
+    $hierarchy = [
+        'admin' => 4,
+        'ketua' => 3,
+        'pengurus' => 2,
+        'anggota' => 1
+    ];
+    
+    $userLevel = $hierarchy[$userRole] ?? 0;
+    $requiredLevel = $hierarchy[$role] ?? 0;
+    
+    // Admin always has access to everything
+    if ($userRole === 'admin') return true;
+    
+    return $userLevel >= $requiredLevel;
 }
 
 /**
@@ -72,8 +151,13 @@ function hasRole($role) {
 function requireRole($role) {
     requireAuth();
     
+    // Special case for 'komdis' legacy checks (map to 'pengurus')
+    if ($role === 'komdis') $role = 'pengurus';
+    // Special case for 'member' legacy checks (map to 'anggota')
+    if ($role === 'member') $role = 'anggota';
+
     if (!hasRole($role)) {
-        header('Location: /webpbl/index.php?error=unauthorized');
+        header('Location: ' . BASE_URL . 'index.php?error=unauthorized');
         exit;
     }
 }
@@ -94,8 +178,8 @@ function loginUser($conn, $username, $password) {
         ];
     }
     
-    // Get user from database
-    $stmt = $conn->prepare("SELECT id, username, password, nama_lengkap, role FROM users WHERE username = ?");
+    // Get user from database - SKPL: Skip soft deleted users
+    $stmt = $conn->prepare("SELECT id, username, email, password, nama_lengkap, role FROM users WHERE username = ? AND deleted_at IS NULL");
     $stmt->bind_param('s', $username);
     $stmt->execute();
     $result = $stmt->get_result();
@@ -123,12 +207,17 @@ function loginUser($conn, $username, $password) {
     $_SESSION['user_id'] = $user['id'];
     $_SESSION['username'] = $user['username'];
     $_SESSION['nama_lengkap'] = $user['nama_lengkap'];
+    $_SESSION['email'] = $user['email'];
     $_SESSION['role'] = $user['role'];
     $_SESSION['login_time'] = time();
     
     // Regenerate session ID for security
     session_regenerate_id(true);
     
+    // Log Audit activity (SRS 4.2)
+    require_once __DIR__ . '/audit.php';
+    addAuditLog($conn, 'LOGIN', 'User ' . $user['username'] . ' logged in successfully.');
+
     return [
         'success' => true,
         'error' => null
@@ -151,7 +240,7 @@ function logoutUser() {
     session_destroy();
     
     // Redirect to login
-    header('Location: /webpbl/login.php?logout=success');
+    header('Location: ' . BASE_URL . 'pages/landing.php');
     exit;
 }
 

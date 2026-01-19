@@ -1,19 +1,37 @@
-<footer class="border-t border-gray-800 mt-16 bg-gray-900">
-    <div class="max-w-7xl mx-auto px-6 py-8 text-center">
-        
-        <p class="text-orange-500 font-semibold mb-2">© 2025 Sistem Informasi HMJ-Tekinfo</p>
-        
-        <div class="flex justify-center space-x-6 text-sm text-gray-500 mb-4">
-            <span>Semangat Loyalitas Tanpa Batas</span>
-            <span>|</span>
-            <span>HMJ-Tekinfo</span>
-            <span>|</span>
-            <span>Email: hmjtekinfo24pnp@gmail.com</span>
-        </div>
+<!-- 
+============================================================================
+LAYOUT FOOTER
+============================================================================
 
-        <p class="text-xs text-gray-600">
-            Gedung E lt.1, PNP, Politeknik Negeri Padang, Limau Manis 25176
-        </p>
+File ini adalah bagian bawah (footer) dari halaman website.
+Berisi: Informasi copyright, logo HMJ, dan memuat script JavaScript.
 
+Digunakan oleh: Halaman-halaman yang menggunakan layout/header.php
+Cara pakai: include 'layout/footer.php'; di akhir file PHP
+
+STRUKTUR:
+- Menutup tag <main> yang dibuka di header.php
+- Menampilkan footer dengan informasi organisasi
+- Memuat Bootstrap JS untuk komponen interaktif
+- Memuat custom JS jika ada
+============================================================================
+-->
+
+</main>
+
+<!-- FOOTER: Bagian paling bawah halaman -->
+<footer class="bg-black border-top border-secondary py-4 mt-auto">
+    <div class="container text-center">
+        <p class="mb-2 text-warning fw-bold">HMJ Teknologi Informasi</p>
+        <!-- Menampilkan tahun saat ini secara dinamis menggunakan PHP date() -->
+        <p class="mb-0 text-secondary small">&copy; <?= date('Y') ?> - Sistem Informasi Pengelolaan Anggota & Kegiatan</p>
+        <p class="mb-0 text-secondary small">Loyalitas Tanpa Batas</p>
     </div>
 </footer>
+
+<!-- Bootstrap 5 JS Bundle: Library untuk komponen interaktif (dropdown, modal, dll) -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Custom JS: Script JavaScript khusus untuk website ini -->
+<script src="/webpbl/assets/js/custom.js"></script>
+</body>
+</html>

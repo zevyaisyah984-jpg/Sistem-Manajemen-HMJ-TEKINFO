@@ -1,0 +1,225 @@
+/**
+ * ============================================================================
+ * AMASYS CSS - Styling untuk Dashboard User
+ * ============================================================================
+ * 
+ * File ini berisi styling untuk halaman dashboard user.
+ * Termasuk card event, grid layout, tombol, dan badge status.
+ * 
+ * Digunakan di: pages/user/dashboard.php, pages/user/events.php
+ */
+
+/* Import font Poppins dari Google Fonts */
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+
+/* ===================================================
+   CSS VARIABLES - Variabel warna dan ukuran
+   =================================================== */
+:root {
+    --primary-color: #0056b3;
+    /* Warna utama (biru) */
+    --primary-hover: #004494;
+    /* Warna saat hover */
+    --bg-light: #f8f9fa;
+    /* Background terang */
+    --text-dark: #1a1a1a;
+    /* Teks gelap */
+    --text-muted: #6c757d;
+    /* Teks abu-abu */
+    --white: #ffffff;
+    /* Putih */
+    --success: #28a745;
+    /* Hijau sukses */
+    --warning: #ffc107;
+    /* Kuning warning */
+    --danger: #dc3545;
+    /* Merah bahaya */
+    --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    /* Shadow card */
+    --border-radius: 12px;
+    /* Sudut melengkung */
+}
+
+/* ===================================================
+   BODY - Styling dasar halaman
+   =================================================== */
+body {
+    font-family: 'Poppins', sans-serif;
+    /* Font utama */
+    background-color: var(--bg-light);
+    /* Warna background */
+    color: var(--text-dark);
+    /* Warna teks */
+    margin: 0;
+    line-height: 1.6;
+    /* Jarak antar baris */
+}
+
+/* ===================================================
+   DASHBOARD LAYOUT - Tata letak dashboard
+   =================================================== */
+.dashboard-container {
+    max-width: 1200px;
+    margin: 2rem auto;
+    padding: 0 1.5rem;
+}
+
+.section-title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--primary-color);
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+/* ===================================================
+   EVENT CARDS - Card untuk menampilkan event
+   =================================================== */
+
+/* Grid layout untuk menampung card event */
+.event-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    /* Responsive grid */
+    gap: 2rem;
+    /* Jarak antar card */
+}
+
+.event-card {
+    background: var(--white);
+    border-radius: var(--border-radius);
+    box-shadow: var(--card-shadow);
+    overflow: hidden;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.event-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+
+.event-banner {
+    width: 100%;
+    height: 180px;
+    object-fit: cover;
+}
+
+.event-content {
+    padding: 1.5rem;
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.event-category {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--primary-color);
+    margin-bottom: 0.5rem;
+    letter-spacing: 0.5px;
+}
+
+.event-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin-bottom: 0.75rem;
+    color: var(--text-dark);
+    line-height: 1.3;
+}
+
+.event-info {
+    font-size: 0.875rem;
+    color: var(--text-muted);
+    margin-bottom: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.info-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* ===================================================
+   BUTTONS & BADGES - Tombol dan label status
+   =================================================== */
+
+/* Tombol dasar */
+.btn-ama {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.75rem 1.5rem;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.875rem;
+    transition: all 0.2s ease;
+    /* Animasi halus */
+    cursor: pointer;
+    text-decoration: none;
+    border: none;
+    width: 100%;
+}
+
+.btn-primary-ama {
+    background-color: var(--primary-color);
+    color: var(--white);
+}
+
+.btn-primary-ama:hover {
+    background-color: var(--primary-hover);
+}
+
+.status-badge {
+    padding: 0.5rem 1rem;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-align: center;
+    width: 100%;
+}
+
+.status-pending {
+    background-color: #fff8e1;
+    color: #f57f17;
+    border: 1px solid #ffe082;
+}
+
+.status-verified {
+    background-color: #e8f5e9;
+    color: #2e7d32;
+    border: 1px solid #a5d6a7;
+}
+
+.status-rejected {
+    background-color: #ffebee;
+    color: #c62828;
+    border: 1px solid #ef9a9a;
+}
+
+/* ===================================================
+   UTILITY CLASSES - Kelas bantu
+   =================================================== */
+
+/* Margin top otomatis (mendorong elemen ke bawah) */
+.mt-auto {
+    margin-top: auto;
+}
+
+.text-center {
+    text-align: center;
+}
+
+@media (max-width: 768px) {
+    .event-grid {
+        grid-template-columns: 1fr;
+    }
+}

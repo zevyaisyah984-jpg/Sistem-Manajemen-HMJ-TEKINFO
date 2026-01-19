@@ -135,7 +135,7 @@ function validateDokumentasiData($data) {
  * @return array|null
  */
 function getDokumentasiById($conn, $id) {
-    $stmt = $conn->prepare("SELECT id, judul, deskripsi, tanggal, foto, created_at, updated_at FROM dokumentasi WHERE id = ?");
+    $stmt = $conn->prepare("SELECT id, kegiatan_id, rundown_id, judul, deskripsi, tanggal, foto, drive_link, created_at FROM dokumentasi WHERE id = ? AND deleted_at IS NULL");
     $stmt->bind_param('i', $id);
     $stmt->execute();
     $result = $stmt->get_result();
